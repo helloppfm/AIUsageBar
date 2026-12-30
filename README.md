@@ -20,7 +20,7 @@ Windows 11 with sample usage data. Click an image for the full-resolution PNG.
 
 1. Put `UsageRail.exe` in a folder you plan to keep. If you have the source code, [build the executable](#build) first.
 2. Run the app under the Windows account you use for your CLIs. No installer or administrator privileges are required.
-3. Right-click the widget or its notification area icon and choose **언어 / Language → English**. The initial language is Korean. Changes take effect immediately and persist across sessions.
+3. English is the default. To switch to Korean, right-click the widget or its notification area icon and choose **언어 / Language → 한국어**. Changes take effect immediately and persist across sessions.
 
 ### Start at Windows sign-in
 

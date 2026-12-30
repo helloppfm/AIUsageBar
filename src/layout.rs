@@ -30,10 +30,10 @@ impl Config {
     }
     fn from_json(v: &Value) -> Self {
         Self {
-            language: if v["language"] == "en" {
-                Language::English
-            } else {
-                Language::Korean
+            language: match v["language"].as_str() {
+                Some("ko") => Language::Korean,
+                Some("en") => Language::English,
+                _ => Language::default(),
             },
             direction: v["direction"].as_u64().unwrap_or(0).min(2) as u8,
             metric: v["metric"].as_u64().unwrap_or(0).min(2) as u8,
@@ -222,9 +222,16 @@ impl Box2 {
 mod tests {
     use super::*;
     #[test]
+    fn english_is_the_default_without_a_valid_language() {
+        assert_eq!(Config::default().language, Language::English);
+        for v in [Value::Null, json!({}), json!({"language":"unknown"})] {
+            assert_eq!(Config::from_json(&v).language, Language::English);
+        }
+    }
+    #[test]
     fn language_setting_preserves_existing_preferences() {
         let mut c = Config::from_json(&json!({"direction":2,"metric":1,"offset":[0.45,null]}));
-        assert_eq!(c.language, Language::Korean);
+        assert_eq!(c.language, Language::English);
         assert_eq!(c.offset, [Some(0.45), None]);
         assert_eq!((c.direction, c.metric), (2, 1));
         for language in [Language::English, Language::Korean] {

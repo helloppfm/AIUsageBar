@@ -2,8 +2,8 @@ use crate::usage::Status;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub enum Language {
-    #[default]
     Korean,
+    #[default]
     English,
 }
 
