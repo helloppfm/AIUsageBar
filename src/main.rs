@@ -1,9 +1,11 @@
 #![windows_subsystem = "windows"]
 mod agy;
 mod draw;
+mod language;
 mod layout;
 mod usage;
 
+use language::Language;
 use layout::*;
 use std::{
     cell::{Cell, RefCell},
@@ -74,8 +76,8 @@ fn worker(hwnd: usize, rx: mpsc::Receiver<()>, tx: mpsc::Sender<(Snapshot, bool)
             for (r, p) in data[2..].iter_mut().zip(plans) {
                 r.sampled = p.sampled;
                 r.limits.clone_from(&p.limits);
-                r.status = if p.sampled == 0 && p.status.is_empty() {
-                    "한도 조회 중…"
+                r.status = if p.sampled == 0 && p.status == Status::Ready {
+                    Status::Loading
                 } else {
                     p.status
                 };
@@ -166,7 +168,13 @@ impl App {
         }
     }
     fn save(&self, c: Config) {
-        self.config.set(c);
+        let old = self.config.replace(c);
+        if old.language != c.language {
+            unsafe {
+                SetWindowTextW(self.panel, wide(c.language.title()).as_ptr());
+            }
+            self.tray(NIM_MODIFY);
+        }
         c.save();
         self.layout(true);
     }
@@ -199,7 +207,10 @@ impl App {
                 hIcon: LoadIconW(GetModuleHandleW(null()), 1 as _),
                 ..Default::default()
             };
-            let tip = wide("UsageRail  ·  클릭하여 사용량 보기");
+            let tip = wide(self.config.get().language.pick(
+                "UsageRail  ·  클릭하여 사용량 보기",
+                "UsageRail  ·  Click to view usage",
+            ));
             info.szTip[..tip.len()].copy_from_slice(&tip);
             Shell_NotifyIconW(action, &info);
         }
@@ -208,6 +219,7 @@ impl App {
         unsafe {
             ShowWindow(self.panel, SW_HIDE);
             let mut c = self.config.get();
+            let lang = c.language;
             let menu = CreatePopupMenu();
             let item = |id: usize, s: &str, checked: bool| {
                 AppendMenuW(
@@ -223,25 +235,46 @@ impl App {
                     wide(s).as_ptr(),
                 );
             };
-            item(1, "사용량 자세히 보기", false);
-            item(2, "지금 새로 고침", false);
+            item(
+                1,
+                lang.pick("사용량 자세히 보기", "View usage details"),
+                false,
+            );
+            item(2, lang.pick("지금 새로 고침", "Refresh now"), false);
             item(0, "", false);
-            for (j, s) in ["작업표시줄 방향 따라가기", "가로 배치", "세로 배치"]
+            for (j, s) in lang
+                .pick(
+                    ["작업표시줄 방향 따라가기", "가로 배치", "세로 배치"],
+                    ["Follow taskbar orientation", "Horizontal", "Vertical"],
+                )
                 .iter()
                 .enumerate()
             {
                 item(j + 10, s, c.direction == j as u8);
             }
             item(0, "", false);
-            for (j, s) in ["5시간 사용률 우선", "주간 사용률 우선", "오늘 토큰 수"]
+            for (j, s) in lang
+                .pick(
+                    ["5시간 사용률 우선", "주간 사용률 우선", "오늘 토큰 수"],
+                    [
+                        "Prefer 5-hour usage",
+                        "Prefer weekly usage",
+                        "Today's tokens",
+                    ],
+                )
                 .iter()
                 .enumerate()
             {
                 item(j + 20, s, c.metric == j as u8);
             }
             item(0, "", false);
-            item(3, "기본 위치로 이동", false);
-            item(4, "UsageRail 종료", false);
+            let languages = CreatePopupMenu();
+            AppendMenuW(languages, MF_STRING, 30, w!("한국어"));
+            AppendMenuW(languages, MF_STRING, 31, w!("English"));
+            CheckMenuRadioItem(languages, 30, 31, lang.pick(30, 31), MF_BYCOMMAND);
+            AppendMenuW(menu, MF_POPUP, languages as usize, w!("언어 / Language"));
+            item(3, lang.pick("기본 위치로 이동", "Reset position"), false);
+            item(4, lang.pick("UsageRail 종료", "Exit UsageRail"), false);
             let mut pt = POINT::default();
             GetCursorPos(&mut pt);
             SetForegroundWindow(self.rail);
@@ -271,6 +304,14 @@ impl App {
                 }
                 20..=22 => {
                     c.metric = id as u8 - 20;
+                    self.save(c)
+                }
+                30 | 31 => {
+                    c.language = if id == 31 {
+                        Language::English
+                    } else {
+                        Language::Korean
+                    };
                     self.save(c)
                 }
                 _ => {}
@@ -458,7 +499,8 @@ fn main() {
             )
         };
         let rail = window(w!("UsageRail"));
-        let panel = window(w!("UsageRail · 사용량"));
+        let config = Config::load();
+        let panel = window(wide(config.language.title()).as_ptr());
         if rail.is_null() || panel.is_null() {
             return;
         }
@@ -468,7 +510,7 @@ fn main() {
             let app = cell.get_or_init(|| App {
                 rail,
                 panel,
-                config: Cell::new(Config::load()),
+                config: Cell::new(config),
                 bar: Cell::new(Bar::default()),
                 drag: Cell::new(None),
                 data: RefCell::default(),

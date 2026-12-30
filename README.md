@@ -6,6 +6,10 @@ Windows 작업표시줄에 Codex, Claude Code, Grok Build, Antigravity CLI(AGY)�
 
 `UsageRail.exe`를 실행하세요. 설치와 관리자 권한은 필요 없습니다. 각 서비스의 CLI는 평소 사용하는 Windows 계정에서 실행하고 로그인해 두세요.
 
+**표시 언어**는 위젯이나 알림 영역 아이콘을 우클릭한 후 **언어 / Language → 한국어** 또는 **English**를 선택하세요. 기본값은 한국어이며 선택한 언어는 즉시 적용되고 다시 실행해도 유지됩니다.
+
+To switch to English, right-click the widget or tray icon and select **언어 / Language → English**.
+
 | 동작 | 기능 |
 | --- | --- |
 | 왼쪽 클릭 | 사용률, 한도 초기화까지 남은 시간과 초기화 시각, 오늘 토큰 수, 마지막 기록 확인 |

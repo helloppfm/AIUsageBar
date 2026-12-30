@@ -27,13 +27,25 @@ impl Limit {
             .map(|end| end.abs_diff(at).div_ceil(60))
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    #[default]
+    Ready,
+    Loading,
+    Unavailable,
+    NoCli,
+    Failed,
+    Timeout,
+    Ineligible,
+    Unsupported,
+}
 #[derive(Clone, Debug, Default)]
 pub struct Reading {
     pub tokens: Option<u64>,
     pub last: i64,
     pub limits: Vec<Limit>,
     pub sampled: i64,
-    pub status: &'static str,
+    pub status: Status,
 }
 pub type Snapshot = [Reading; 4];
 pub fn now() -> i64 {
@@ -105,7 +117,7 @@ impl Reading {
             let label = match slot["window_minutes"].as_i64() {
                 Some(300) => "5h",
                 Some(10080) => "7d",
-                _ => "한도",
+                _ => "limit",
             };
             self.limit(label, slot["used_percent"].as_f64(), &slot["resets_at"]);
         }
@@ -129,7 +141,7 @@ impl Reading {
             let label = match v["period"].as_str() {
                 Some("weekly") => "7d",
                 Some("daily") => "1d",
-                _ => "한도",
+                _ => "limit",
             };
             self.limit(label, v["usedPercent"].as_f64(), &v["resetsAt"]);
         } else if i == 3
@@ -152,7 +164,7 @@ impl Reading {
                     } else if window.contains("hour") || window == "5h" {
                         "5h"
                     } else {
-                        "한도"
+                        "limit"
                     };
                     self.limit(
                         label,
@@ -164,9 +176,9 @@ impl Reading {
         }
         self.limits.sort_by_key(|v| v.label != "5h");
         self.status = if self.limits.is_empty() {
-            "지원되는 한도 정보 없음"
+            Status::Unavailable
         } else {
-            ""
+            Status::Ready
         };
     }
 }
@@ -386,12 +398,12 @@ pub fn query(i: usize) -> Reading {
         .find(|p| p.is_file())
     else {
         return Reading {
-            status: "CLI를 찾을 수 없음",
+            status: Status::NoCli,
             ..Default::default()
         };
     };
     let mut r = Reading {
-        status: "한도 조회 실패",
+        status: Status::Failed,
         ..Default::default()
     };
     let Ok(mut child) = Command::new(path)
@@ -424,7 +436,7 @@ pub fn query(i: usize) -> Reading {
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                r.status = "조회 시간 초과";
+                r.status = Status::Timeout;
                 return r;
             }
         }
@@ -432,9 +444,9 @@ pub fn query(i: usize) -> Reading {
     let data = stdout.join().unwrap_or_default();
     let error = String::from_utf8_lossy(&stderr.join().unwrap_or_default()).to_lowercase();
     if error.contains("not eligible") {
-        r.status = "계정 자격 확인 필요"
+        r.status = Status::Ineligible
     } else if error.contains("can't show") {
-        r.status = "현재 CLI에서 한도 조회 불가"
+        r.status = Status::Unsupported
     } else if let Ok(v) = serde_json::from_slice(&data) {
         r.plan(i, &v)
     }

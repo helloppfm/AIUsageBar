@@ -1,3 +1,4 @@
+use crate::language::Language;
 use serde_json::{Value, json};
 use std::{env, fs, path::PathBuf, ptr::null};
 use windows_sys::{
@@ -11,6 +12,7 @@ use windows_sys::{
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct Config {
+    pub language: Language,
     pub direction: u8, // 0 auto, 1 horizontal, 2 vertical
     pub metric: u8,    // 0 short quota, 1 weekly, 2 today
     pub offset: [Option<f64>; 2],
@@ -24,20 +26,32 @@ impl Config {
             .and_then(|p| fs::read(p).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        Self::from_json(&v)
+    }
+    fn from_json(v: &Value) -> Self {
         Self {
+            language: if v["language"] == "en" {
+                Language::English
+            } else {
+                Language::Korean
+            },
             direction: v["direction"].as_u64().unwrap_or(0).min(2) as u8,
             metric: v["metric"].as_u64().unwrap_or(0).min(2) as u8,
             offset: std::array::from_fn(|i| v["offset"][i].as_f64().map(|n| n.clamp(0., 1.))),
         }
     }
+    fn to_json(self) -> Value {
+        json!({
+            "language": self.language.pick("ko", "en"),
+            "direction": self.direction,
+            "metric": self.metric,
+            "offset": self.offset
+        })
+    }
     pub fn save(&self) {
         if let Some(p) = path() {
             let _ = fs::create_dir_all(p.parent().unwrap());
-            let _ = fs::write(
-                p,
-                json!({"direction":self.direction,"metric":self.metric,"offset":self.offset})
-                    .to_string(),
-            );
+            let _ = fs::write(p, self.to_json().to_string());
         }
     }
 }
@@ -207,6 +221,17 @@ impl Box2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn language_setting_preserves_existing_preferences() {
+        let mut c = Config::from_json(&json!({"direction":2,"metric":1,"offset":[0.45,null]}));
+        assert_eq!(c.language, Language::Korean);
+        assert_eq!(c.offset, [Some(0.45), None]);
+        assert_eq!((c.direction, c.metric), (2, 1));
+        for language in [Language::English, Language::Korean] {
+            c.language = language;
+            assert_eq!(Config::from_json(&c.to_json()), c);
+        }
+    }
     #[test]
     fn all_edges() {
         for dpi in [96, 144, 192] {

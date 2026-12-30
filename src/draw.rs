@@ -1,4 +1,4 @@
-use crate::{layout::*, usage::*};
+use crate::{language::Language, layout::*, usage::*};
 use windows_sys::{
     Win32::{Foundation::*, Graphics::Gdi::*},
     core::w,
@@ -13,21 +13,6 @@ const ACCENTS: [u32; 4] = [0x61E2C7, 0xFFA788, 0x8EC9FF, 0xC7A6FF];
 
 fn rgb(n: u32) -> u32 {
     n.swap_bytes() >> 8
-}
-fn countdown(minutes: u64, compact: bool) -> String {
-    let hours = minutes / 60;
-    if hours < 24 {
-        let time = format!("{hours}:{:02}", minutes % 60);
-        if compact {
-            time
-        } else {
-            format!("{time} 남음")
-        }
-    } else if compact {
-        format!("{}d {}h", hours / 24, hours % 24)
-    } else {
-        format!("{}일 {}시간 남음", hours / 24, hours % 24)
-    }
 }
 struct Canvas {
     dc: HDC,
@@ -127,6 +112,7 @@ impl Canvas {
         }
     }
     fn rail(&self, b: Box2, c: Config, data: &Snapshot) {
+        let lang = c.language;
         let at = now();
         let col = self.bar.column(c);
         let dips = |n: i32| (n * 96 + self.bar.dpi as i32 / 2) / self.bar.dpi as i32;
@@ -142,7 +128,7 @@ impl Canvas {
             let limit = r.preferred(c.metric);
             let minutes = limit.and_then(|l| l.minutes_left(at));
             let value = limit.map_or_else(|| compact(r.tokens), |v| format!("{:.0}%", v.percent));
-            let label = limit.map_or("tok", |v| v.label);
+            let label = limit.map_or("tok", |v| lang.period(v.label));
             let label = if r.tokens.is_none() && limit.is_none() {
                 ""
             } else {
@@ -160,10 +146,10 @@ impl Canvas {
                 self.round(x + 10, y + 10, 4, 24, color);
                 self.text(x + 21, y + 15, w - 69, name, 13, LIGHT);
                 if let Some(m) = minutes {
-                    let remaining = if w < 130 && m >= 1440 {
+                    let remaining = if w < 130 && m >= 1440 && lang == Language::Korean {
                         format!("{}일 {}시간", m / 1440, m / 60 % 24)
                     } else {
-                        countdown(m, false)
+                        lang.countdown(m, false)
                     };
                     self.text(x + 21, y + 29, w - 48, &remaining, 11, DIM);
                     self.text(x + w - 10, y + 29, -18, label, 11, DIM);
@@ -173,7 +159,7 @@ impl Canvas {
                         y + 30,
                         w - 33,
                         if label == "tok" {
-                            "오늘 토큰"
+                            lang.pick("오늘 토큰", "Today's tokens")
                         } else {
                             label
                         },
@@ -197,7 +183,7 @@ impl Canvas {
                     let top = y + h / 2 - 8;
                     self.text(x + 5, top, w - 44, name, 12, color);
                     self.text(x + w - 5, top, -39, &value, 13, LIGHT);
-                    let remaining = format!("{} / {label}", countdown(m, true));
+                    let remaining = format!("{} / {label}", lang.countdown(m, true));
                     self.text(x + 5, top + 15, w - 10, &remaining, 12, DIM);
                 } else {
                     // Slim vertical taskbars have room for three lines.
@@ -209,7 +195,7 @@ impl Canvas {
                     } else {
                         self.text(x + w - 2, y + 25, -13, label, 9, DIM);
                     }
-                    self.text(x + 3, y + 40, w - 6, &countdown(m, true), 11, DIM);
+                    self.text(x + 3, y + 40, w - 6, &lang.countdown(m, true), 11, DIM);
                 }
                 if h >= 40 {
                     self.meter(x + 5, y + h - 5, w - 10, l.percent, color)
@@ -237,6 +223,7 @@ impl Canvas {
         }
     }
     fn panel(&self, c: Config, data: &Snapshot, busy: bool, updated: i64) {
+        let lang = c.language;
         let at = now();
         for (i, h) in [14, 23, 18, 10].into_iter().enumerate() {
             self.round(19 + 6 * i as i32, 40 - h, 4, h, ACCENTS[i]);
@@ -247,9 +234,13 @@ impl Canvas {
             29,
             -142,
             &if busy {
-                "조회 중…".into()
+                lang.pick("조회 중…", "Refreshing…").into()
             } else {
-                format!("{} 갱신", date(updated, "%H:%M:%S"))
+                let time = date(updated, "%H:%M:%S");
+                match lang {
+                    Language::Korean => format!("{time} 갱신"),
+                    Language::English => format!("Updated {time}"),
+                }
             },
             12,
             DIM,
@@ -257,8 +248,22 @@ impl Canvas {
         self.round(312, 13, 32, 31, LINE);
         self.text(319, 28, 23, "↻", 21, LIGHT);
         self.text(361, 28, 24, "×", 22, DIM);
-        self.text(18, 64, 150, "서비스  /  한도 사용률", 12, DIM);
-        self.text(378, 64, -130, "오늘 토큰", 12, DIM);
+        self.text(
+            18,
+            64,
+            150,
+            lang.pick("서비스  /  한도 사용률", "Service  /  Limit used"),
+            12,
+            DIM,
+        );
+        self.text(
+            378,
+            64,
+            -130,
+            lang.pick("오늘 토큰", "Today's tokens"),
+            12,
+            DIM,
+        );
         for (i, r) in data.iter().enumerate() {
             let y = 80 + i as i32 * 85;
             let a = ACCENTS[i];
@@ -283,7 +288,13 @@ impl Canvas {
                     154,
                     y + 17,
                     110,
-                    &format!("{} 기준", date(r.sampled, fmt)),
+                    &{
+                        let time = date(r.sampled, fmt);
+                        match lang {
+                            Language::Korean => format!("{time} 기준"),
+                            Language::English => format!("As of {time}"),
+                        }
+                    },
                     11,
                     DIM,
                 );
@@ -293,56 +304,76 @@ impl Canvas {
                         x,
                         y + 38,
                         78,
-                        &format!("{}  {:.0}%", v.label, v.percent),
+                        &format!("{}  {:.0}%", lang.period(v.label), v.percent),
                         13,
                         a,
                     );
                     if let (Some(t), Some(m)) = (v.reset, v.minutes_left(at)) {
-                        self.text(x + 166, y + 38, -94, &countdown(m, false), 12, LIGHT);
+                        self.text(x + 166, y + 38, -94, &lang.countdown(m, false), 12, LIGHT);
                         self.text(
                             x,
                             y + 54,
                             166,
-                            &format!("{} 초기화", date(t, "%m/%d %H:%M")),
+                            &{
+                                let time = date(t, "%m/%d %H:%M");
+                                match lang {
+                                    Language::Korean => format!("{time} 초기화"),
+                                    Language::English => format!("Resets {time}"),
+                                }
+                            },
                             11,
                             DIM,
                         );
                     } else {
-                        self.text(x, y + 54, 166, "초기화 시각 미제공", 11, DIM);
+                        self.text(
+                            x,
+                            y + 54,
+                            166,
+                            lang.pick("초기화 시각 미제공", "Reset time unavailable"),
+                            11,
+                            DIM,
+                        );
                     }
                     self.meter(x, y + 65, 166, v.percent, a);
                 }
             } else {
-                self.text(
-                    24,
-                    y + 52,
-                    194,
-                    if r.status.is_empty() {
-                        "유효한 한도 기록 없음"
-                    } else {
-                        r.status
-                    },
-                    12,
-                    DIM,
-                );
+                self.text(24, y + 52, 194, lang.status(r.status), 12, DIM);
                 if r.last > 0 {
                     self.text(
                         373,
                         y + 52,
                         -153,
-                        &format!("최근  {}", date(r.last, "%m/%d %H:%M")),
+                        &format!(
+                            "{}  {}",
+                            lang.pick("최근", "Last"),
+                            date(r.last, "%m/%d %H:%M")
+                        ),
                         12,
                         DIM,
                     )
                 }
             }
         }
-        self.text(18, 445, 102, "작업표시줄", 13, DIM);
-        for (j, label) in ["5시간 우선", "주간 우선", "오늘 토큰"].iter().enumerate() {
+        self.text(18, 445, 102, lang.pick("작업표시줄", "Taskbar"), 13, DIM);
+        for (j, label) in lang
+            .pick(
+                ["5시간 우선", "주간 우선", "오늘 토큰"],
+                ["5-hour", "Weekly", "Tokens"],
+            )
+            .iter()
+            .enumerate()
+        {
             let x = 112 + j as i32 * 91;
             let active = j == c.metric as usize;
             self.round(x, 429, 86, 32, if active { ACCENTS[0] } else { CARD });
-            self.text(x + 13, 445, 70, label, 12, if active { BG } else { LIGHT });
+            self.text(
+                x + lang.pick(13, 23),
+                445,
+                70,
+                label,
+                12,
+                if active { BG } else { LIGHT },
+            );
         }
     }
 }
@@ -393,19 +424,5 @@ pub fn paint(h: HWND, panel: bool, bar: Bar, c: Config, data: &Snapshot, busy: b
         DeleteObject(bmp);
         DeleteDC(dc);
         EndPaint(h, &ps);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn countdown_formats() {
-        assert_eq!(countdown(225, false), "3:45 남음");
-        assert_eq!(countdown(1, true), "0:01");
-        assert_eq!(countdown(1439, false), "23:59 남음");
-        assert_eq!(countdown(1440, false), "1일 0시간 남음");
-        assert_eq!(countdown(3120, false), "2일 4시간 남음");
-        assert_eq!(countdown(3120, true), "2d 4h");
     }
 }
