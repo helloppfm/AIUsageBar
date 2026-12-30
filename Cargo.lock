@@ -508,6 +508,7 @@ dependencies = [
  "serde_json",
  "walkdir",
  "windows-sys 0.101.0",
+ "winreg",
 ]
 
 [[package]]

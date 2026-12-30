@@ -3,6 +3,7 @@ mod agy;
 mod draw;
 mod language;
 mod layout;
+mod startup;
 mod usage;
 
 use language::Language;
@@ -220,6 +221,7 @@ impl App {
             ShowWindow(self.panel, SW_HIDE);
             let mut c = self.config.get();
             let lang = c.language;
+            let startup = startup::enabled();
             let menu = CreatePopupMenu();
             let item = |id: usize, s: &str, checked: bool| {
                 AppendMenuW(
@@ -273,7 +275,13 @@ impl App {
             AppendMenuW(languages, MF_STRING, 31, w!("English"));
             CheckMenuRadioItem(languages, 30, 31, lang.pick(30, 31), MF_BYCOMMAND);
             AppendMenuW(menu, MF_POPUP, languages as usize, w!("언어 / Language"));
+            item(
+                5,
+                lang.pick("Windows 로그인 시 자동 실행", "Start at Windows sign-in"),
+                matches!(startup, Ok(true)),
+            );
             item(3, lang.pick("기본 위치로 이동", "Reset position"), false);
+            item(0, "", false);
             item(4, lang.pick("UsageRail 종료", "Exit UsageRail"), false);
             let mut pt = POINT::default();
             GetCursorPos(&mut pt);
@@ -297,6 +305,20 @@ impl App {
                 }
                 4 => {
                     DestroyWindow(self.rail);
+                }
+                5 => {
+                    if let Err(err) = startup.and_then(|active| startup::set(!active)) {
+                        let text = lang.pick(
+                            "자동 실행 설정을 변경할 수 없습니다.",
+                            "Could not change the startup setting.",
+                        );
+                        MessageBoxW(
+                            self.rail,
+                            wide(&format!("{text}\n\n{err}")).as_ptr(),
+                            w!("UsageRail"),
+                            MB_ICONERROR | MB_OK,
+                        );
+                    }
                 }
                 10..=12 => {
                     c.direction = id as u8 - 10;
@@ -462,12 +484,20 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: usize, l: isize) -> isize {
         .unwrap_or_else(|| unsafe { DefWindowProcW(h, m, w, l) })
 }
 fn main() {
+    let arg = std::env::args_os().nth(1);
+    let option = arg.as_deref().and_then(|s| s.to_str());
+    if matches!(option, Some("--enable-startup" | "--disable-startup")) {
+        let result = startup::set(option == Some("--enable-startup"));
+        std::process::exit(if result.is_ok() { 0 } else { 1 });
+    }
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let class = w!("UsageRail.Native.1");
         let old = FindWindowW(class, w!("UsageRail"));
         if !old.is_null() {
-            PostMessageW(old, DETAILS, 0, 0);
+            if option != Some("--startup") {
+                PostMessageW(old, DETAILS, 0, 0);
+            }
             return;
         }
         let instance = GetModuleHandleW(null());
