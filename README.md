@@ -50,7 +50,7 @@ For scripted setup, use `UsageRail.exe --enable-startup` or `UsageRail.exe --dis
 - **Today's tokens** estimates local CLI usage since midnight. The widget falls back to this count when it cannot read a limit. Choose this metric to use the same unit for all four services.
 - **K / M / B** mean thousands, millions and billions. **0** can mean there is readable history but no usage recorded today. **—** means no readable value.
 
-UsageRail checks local records about every 30 seconds and queries Grok and AGY limits about every five minutes. The header shows when the app refreshed. Each service's timestamp shows when its limit was sampled. Codex and Claude readings can lag until their CLIs update the local records.
+UsageRail checks local records about once a minute and queries Grok and AGY limits about every five minutes. The header shows when the app refreshed. Each service's timestamp shows when its limit was sampled. Codex and Claude readings can lag until their CLIs update the local records.
 
 ## Data sources and privacy
 

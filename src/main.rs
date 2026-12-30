@@ -94,7 +94,7 @@ fn worker(hwnd: usize, rx: mpsc::Receiver<()>, tx: mpsc::Sender<(Snapshot, bool)
             combine(&mut data, &plans);
             send(data, false);
         }
-        refresh = match rx.recv_timeout(Duration::from_secs(30)) {
+        refresh = match rx.recv_timeout(Duration::from_secs(60)) {
             Ok(()) => true,
             Err(mpsc::RecvTimeoutError::Timeout) => false,
             Err(_) => break,
