@@ -8,13 +8,13 @@ Rust로 만든 네이티브 실행 파일 하나로 주 모니터에 위젯을 �
 
 ## 실행 화면
 
-Windows 11에서 예시 데이터를 넣고 실행한 화면입니다.
+Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지를 클릭하면 고해상도 PNG 원본을 볼 수 있습니다.
 
-![네 서비스의 사용률과 초기화까지 남은 시간을 보여 주는 가로 작업표시줄 위젯](docs/screenshots/horizontal.jpg)
+<a href="docs/screenshots/horizontal.png"><img src="docs/screenshots/horizontal.png" width="528" alt="네 서비스의 사용률과 초기화까지 남은 시간을 보여 주는 가로 작업표시줄 위젯"></a>
 
 | 세로 작업표시줄과 우클릭 메뉴 | 사용량 상세 창 |
 | :---: | :---: |
-| ![세로 작업표시줄 위젯](docs/screenshots/vertical-ko.jpg)<br>![표시 언어와 자동 실행을 설정하는 우클릭 메뉴](docs/screenshots/menu-ko.jpg) | ![5시간 및 주간 사용률, 초기화 시각, 오늘 토큰 수가 표시된 상세 창](docs/screenshots/details-ko.jpg) |
+| <a href="docs/screenshots/vertical-ko.png"><img src="docs/screenshots/vertical-ko.png" width="154" alt="세로 작업표시줄 위젯"></a><br><a href="docs/screenshots/menu-ko.png"><img src="docs/screenshots/menu-ko.png" width="250" alt="표시 언어와 자동 실행을 설정하는 우클릭 메뉴"></a> | <a href="docs/screenshots/details-ko.png"><img src="docs/screenshots/details-ko.png" width="438" alt="5시간 및 주간 사용률, 초기화 시각, 오늘 토큰 수가 표시된 상세 창"></a> |
 
 ## 시작하기
 

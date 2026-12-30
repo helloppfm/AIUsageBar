@@ -8,13 +8,13 @@ A single native Rust executable displays the widget on the primary monitor. Clic
 
 ## Screenshots
 
-Running on Windows 11 with sample usage data.
+Windows 11 with sample usage data. Click an image for the full-resolution PNG.
 
-![Horizontal taskbar widget with four usage percentages and reset countdowns](docs/screenshots/horizontal.jpg)
+<a href="docs/screenshots/horizontal.png"><img src="docs/screenshots/horizontal.png" width="528" alt="Horizontal taskbar widget with four usage percentages and reset countdowns"></a>
 
-| Vertical taskbar and right-click menu | Usage details |
+| Vertical taskbar & menu | Usage details |
 | :---: | :---: |
-| ![Vertical taskbar widget](docs/screenshots/vertical-en.jpg)<br>![Right-click menu with language and startup settings](docs/screenshots/menu-en.jpg) | ![Usage details with 5-hour and weekly limits, reset times and today's token counts](docs/screenshots/details-en.jpg) |
+| <a href="docs/screenshots/vertical-en.png"><img src="docs/screenshots/vertical-en.png" width="154" alt="Vertical taskbar widget"></a><br><a href="docs/screenshots/menu-en.png"><img src="docs/screenshots/menu-en.png" width="230" alt="Right-click menu with language and startup settings"></a> | <a href="docs/screenshots/details-en.png"><img src="docs/screenshots/details-en.png" width="438" alt="5-hour and weekly limits, reset times and today's token counts"></a> |
 
 ## Get started
 
