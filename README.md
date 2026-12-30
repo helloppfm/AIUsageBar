@@ -4,6 +4,8 @@
 
 UsageRail shows Codex, Claude Code, Grok Build and Antigravity CLI (AGY) usage on your Windows taskbar. **It supports horizontal and vertical taskbars**, including taskbars on the left or right edge of your screen.
 
+> **Low memory use** — On Windows 11, UsageRail averaged **3.3 MiB of private RAM** and **18.3 MiB total** including shared pages. [How we measured](#memory-usage)
+
 A single native Rust executable displays the widget on the primary monitor. Click it to see how much of each limit you have used, when it resets and how many tokens you have used today.
 
 ## Screenshots
@@ -64,6 +66,17 @@ UsageRail checks local records about every 30 seconds and queries Grok and AGY l
 Local totals can differ from billed usage due to caching, missing or compressed logs and CLI format changes. AGY estimates pair response steps with generation records in sequence. Activity on the web or other devices may count against account limits but is absent from this PC's local totals.
 
 UsageRail reads local records into memory and does not ask for API keys. The installed Grok and AGY CLIs may contact their services using existing sign-ins. Language, position and display preferences are saved in `%LOCALAPPDATA%\UsageRail\settings.json`. Windows stores startup registration separately.
+
+## Memory usage
+
+We sampled the Windows 11 Pro x64 release build of `UsageRail.exe` 61 times at roughly one-second intervals after it had been running for over five minutes. Automatic refresh was on. These figures cover the widget process alone and exclude separate CLI processes.
+
+| Physical memory | Average | Observed range |
+| --- | ---: | ---: |
+| Private working set | 3.3 MiB | 2.9–3.5 MiB |
+| Total working set, including shared pages | 18.3 MiB | 17.8–18.5 MiB |
+
+The total includes the private working set. Usage varies with session history and refresh activity. To repeat the measurement, sample the Windows Performance Monitor counters `Process(UsageRail)\Working Set - Private` and `Process(UsageRail)\Working Set`. Divide bytes by 1,048,576 to get MiB.
 
 ## Build
 
