@@ -43,6 +43,7 @@ struct App {
     data: RefCell<Snapshot>,
     busy: Cell<bool>,
     updated: Cell<i64>,
+    last_tick: Cell<i64>,
     request: mpsc::SyncSender<()>,
     result: mpsc::Receiver<(Snapshot, bool)>,
     taskbar_created: u32,
@@ -302,7 +303,20 @@ impl App {
                 ),
                 WM_MOUSEACTIVATE if !panel => return Some(MA_NOACTIVATE as isize),
                 WM_ERASEBKGND => return Some(1),
-                WM_TIMER | WM_DISPLAYCHANGE => self.layout(false),
+                WM_TIMER => {
+                    self.layout(false);
+                    let at = now();
+                    let before = self.last_tick.replace(at);
+                    if self
+                        .data
+                        .borrow()
+                        .iter()
+                        .any(|r| r.clock_changed(before, at))
+                    {
+                        self.redraw();
+                    }
+                }
+                WM_DISPLAYCHANGE => self.layout(true),
                 WM_KILLFOCUS if panel => {
                     ShowWindow(h, SW_HIDE);
                 }
@@ -460,6 +474,7 @@ fn main() {
                 data: RefCell::default(),
                 busy: Cell::new(true),
                 updated: Cell::new(0),
+                last_tick: Cell::new(now()),
                 request,
                 result,
                 taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),

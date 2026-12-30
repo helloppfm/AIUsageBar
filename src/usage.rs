@@ -19,6 +19,14 @@ pub struct Limit {
     pub percent: f64,
     pub reset: Option<i64>,
 }
+impl Limit {
+    // Round up so a live limit never shows 0:00 during its final minute.
+    pub fn minutes_left(&self, at: i64) -> Option<u64> {
+        self.reset
+            .filter(|&end| end > at)
+            .map(|end| end.abs_diff(at).div_ceil(60))
+    }
+}
 #[derive(Clone, Debug, Default)]
 pub struct Reading {
     pub tokens: Option<u64>,
@@ -53,6 +61,15 @@ impl Reading {
                 reset: stamp(reset),
             });
         }
+    }
+    pub fn clock_changed(&self, before: i64, at: i64) -> bool {
+        self.limits.iter().any(|v| {
+            if v.reset.is_some() {
+                v.minutes_left(before) != v.minutes_left(at)
+            } else {
+                (self.sampled > before - 3600) != (self.sampled > at - 3600)
+            }
+        })
     }
     pub fn active(&self) -> impl Iterator<Item = &Limit> {
         let t = now();
@@ -501,5 +518,47 @@ mod tests {
         r.plan(2, &json!({"status":"ok","usedPercent":0}));
         assert_eq!(r.active().next().unwrap().percent, 0.);
         assert_eq!(r.tokens, None);
+    }
+}
+
+#[cfg(test)]
+mod timer_tests {
+    use super::*;
+    #[test]
+    fn timer_tracks_minute_boundaries_and_expiration() {
+        let l = Limit {
+            label: "5h",
+            percent: 100.,
+            reset: Some(1023),
+        };
+        let r = Reading {
+            limits: vec![l],
+            ..Default::default()
+        };
+        assert_eq!(l.minutes_left(962), Some(2));
+        assert!(r.clock_changed(962, 963));
+        assert!(!r.clock_changed(963, 1022));
+        assert_eq!(l.minutes_left(1022), Some(1));
+        assert!(r.clock_changed(1022, 1023));
+        assert_eq!(l.minutes_left(1023), None);
+        assert!(!r.clock_changed(1023, 1024));
+        assert!(r.clock_changed(1024, 800));
+    }
+
+    #[test]
+    fn unavailable_reset_has_no_invented_countdown() {
+        let l = Limit {
+            label: "7d",
+            percent: 10.,
+            reset: None,
+        };
+        let r = Reading {
+            limits: vec![l],
+            sampled: 300,
+            ..Default::default()
+        };
+        assert_eq!(l.minutes_left(400), None);
+        assert!(!r.clock_changed(400, 500));
+        assert!(r.clock_changed(3899, 3900));
     }
 }

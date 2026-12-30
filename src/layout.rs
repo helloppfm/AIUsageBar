@@ -129,12 +129,16 @@ impl Bar {
                 } else {
                     self.px(132)
                 },
-                h: self.px(184),
+                h: self.px(if vert && b.w < self.px(90) && c.metric != 2 {
+                    224
+                } else {
+                    184
+                }),
                 ..Default::default()
             }
         } else {
             Box2 {
-                w: self.px(308),
+                w: self.px(if c.metric == 2 { 308 } else { 352 }),
                 h: if vert {
                     self.px(44)
                 } else {
