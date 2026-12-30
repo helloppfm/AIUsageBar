@@ -60,6 +60,7 @@ fn wide(s: &str) -> Vec<u16> {
 // The worker owns the file cache. Window callbacks never wait for disk or CLI I/O.
 fn worker(hwnd: usize, rx: mpsc::Receiver<()>, tx: mpsc::Sender<(Snapshot, bool)>) {
     let mut logs = Logs::default();
+    let mut codex = Reading::default();
     let mut plans: [Reading; 2] = Default::default();
     let mut refresh = true;
     let mut queried = 0;
@@ -73,7 +74,8 @@ fn worker(hwnd: usize, rx: mpsc::Receiver<()>, tx: mpsc::Sender<(Snapshot, bool)
     loop {
         let mut data = logs.read();
         let query = refresh || now() - queried >= 300;
-        let combine = |data: &mut Snapshot, plans: &[Reading; 2]| {
+        let combine = |data: &mut Snapshot, codex: &Reading, plans: &[Reading; 2]| {
+            data[0].adopt_newer(codex);
             for (r, p) in data[2..].iter_mut().zip(plans) {
                 r.sampled = p.sampled;
                 r.limits.clone_from(&p.limits);
@@ -84,14 +86,21 @@ fn worker(hwnd: usize, rx: mpsc::Receiver<()>, tx: mpsc::Sender<(Snapshot, bool)
                 };
             }
         };
-        combine(&mut data, &plans);
+        combine(&mut data, &codex, &plans);
         send(data.clone(), query);
         if query {
+            let live = thread::spawn(usage::query_codex);
             let grok = thread::spawn(|| usage::query(2));
             let agy = usage::query(3);
             plans = [grok.join().unwrap_or_default(), agy];
+            // After a failed query, keep the last live limits. Newer local records still win.
+            if let Ok(live) = live.join()
+                && !live.limits.is_empty()
+            {
+                codex = live;
+            }
             queried = now();
-            combine(&mut data, &plans);
+            combine(&mut data, &codex, &plans);
             send(data, false);
         }
         refresh = match rx.recv_timeout(Duration::from_secs(60)) {
@@ -152,7 +161,7 @@ impl App {
             if changed
                 || force
                 || show != (IsWindowVisible(self.rail) != 0)
-                || GetForegroundWindow() == FindWindowW(w!("Shell_TrayWnd"), null())
+                || (show && covered(self.rail, FindWindowW(w!("Shell_TrayWnd"), null())))
             {
                 place(self.rail, r, show);
                 if visible {

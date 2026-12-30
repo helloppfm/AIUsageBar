@@ -50,13 +50,13 @@ For scripted setup, use `UsageRail.exe --enable-startup` or `UsageRail.exe --dis
 - **Today's tokens** estimates local CLI usage since midnight. The widget falls back to this count when it cannot read a limit. Choose this metric to use the same unit for all four services.
 - **K / M / B** mean thousands, millions and billions. **0** can mean there is readable history but no usage recorded today. **—** means no readable value.
 
-UsageRail checks local records about once a minute and queries Grok and AGY limits about every five minutes. The header shows when the app refreshed. Each service's timestamp shows when its limit was sampled. Codex and Claude readings can lag until their CLIs update the local records.
+UsageRail checks local records about once a minute and queries Codex, Grok and AGY limits about every five minutes. Select **Refresh now** to query them immediately. The header shows when the app refreshed. Each service's timestamp shows when its limit was sampled. If a Codex query fails, the app keeps the most recent limit it has from a live query or the session logs. Claude readings can lag until its CLI updates the local record.
 
 ## Data sources and privacy
 
 | Service | Limit source | Local token estimate |
 | --- | --- | --- |
-| Codex | Session `token_count.rate_limits` | Changes in cumulative totals in `~/.codex/sessions` JSONL files |
+| Codex | `account/rateLimits/read` from `codex app-server`, or session `token_count.rate_limits` when newer or when the query fails | Changes in cumulative totals in `~/.codex/sessions` JSONL files |
 | Claude Code | `cachedUsageUtilization` in `~/.claude.json` | Input, output and cache tokens from `~/.claude/projects`, deduplicated by message |
 | Grok Build | `grok usage --json` | Completed turns in `updates.jsonl` under `~/.grok/sessions` |
 | AGY | Gemini group from `agy usage --json` | Generation metadata across models in SQLite files under `~/.gemini/antigravity-cli/conversations` |
@@ -65,7 +65,7 @@ UsageRail checks local records about once a minute and queries Grok and AGY limi
 
 Local totals can differ from billed usage due to caching, missing or compressed logs and CLI format changes. AGY estimates pair response steps with generation records in sequence. Activity on the web or other devices may count against account limits but is absent from this PC's local totals.
 
-UsageRail reads local records into memory and does not ask for API keys. The installed Grok and AGY CLIs may contact their services using existing sign-ins. Language, position and display preferences are saved in `%LOCALAPPDATA%\UsageRail\settings.json`. Windows stores startup registration separately.
+UsageRail reads local records into memory and does not ask for API keys. The installed Codex, Grok and AGY CLIs may contact their services using existing sign-ins. Language, position and display preferences are saved in `%LOCALAPPDATA%\UsageRail\settings.json`. Windows stores startup registration separately.
 
 ## Memory usage
 

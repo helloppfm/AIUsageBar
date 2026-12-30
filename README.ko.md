@@ -50,13 +50,13 @@ Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지
 - **오늘 토큰**은 PC의 현지 자정 이후 로컬 CLI 기록에서 집계한 추정치입니다. 한도를 읽지 못하면 이 수치가 표시됩니다. 이 지표를 선택하면 네 서비스 모두 같은 단위로 표시합니다.
 - **K / M / B**는 각각 천, 백만, 십억입니다. **0**은 읽을 수 있는 이력이 있으나 오늘 집계된 토큰이 없는 경우도 포함합니다. 읽을 수 있는 값이 없으면 **—**를 표시합니다.
 
-로컬 기록은 약 1분마다 확인하고 Grok과 AGY의 한도는 약 5분마다 조회합니다. 상세 창 상단은 앱의 갱신 시각이며 각 서비스 행은 한도 기록의 기준 시각을 보여 줍니다. Codex와 Claude의 기록은 해당 CLI가 갱신할 때까지 지연될 수 있습니다.
+로컬 기록은 약 1분마다 확인하고 Codex, Grok, AGY의 한도는 약 5분마다 조회합니다. **지금 새로 고침**을 선택하면 바로 조회합니다. 상세 창 상단은 앱의 갱신 시각이며 각 서비스 행은 한도 기록의 기준 시각을 보여 줍니다. Codex 조회에 실패하면 실시간 조회나 세션 기록에서 얻은 가장 최근 한도를 유지합니다. Claude의 기록은 CLI가 갱신할 때까지 지연될 수 있습니다.
 
 ## 데이터 출처와 개인정보
 
 | 서비스 | 한도 | 로컬 토큰 추정치 |
 | --- | --- | --- |
-| Codex | 세션의 `token_count.rate_limits` | `~/.codex/sessions`의 JSONL 누적 토큰 증가량 |
+| Codex | `codex app-server`의 `account/rateLimits/read`. 세션의 `token_count.rate_limits`가 더 최신이거나 조회에 실패하면 세션 기록 사용 | `~/.codex/sessions`의 JSONL 누적 토큰 증가량 |
 | Claude Code | `~/.claude.json`의 `cachedUsageUtilization` | `~/.claude/projects`의 응답별 입력·출력·캐시 토큰. 동일 메시지 중복 제외 |
 | Grok Build | `grok usage --json` | `~/.grok/sessions`의 `updates.jsonl`에 기록된 완료된 턴의 총 토큰 |
 | AGY | `agy usage --json`의 Gemini 그룹 | `~/.gemini/antigravity-cli/conversations`의 SQLite 생성 메타데이터. 전체 모델 합산 |
@@ -65,7 +65,7 @@ Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지
 
 토큰은 서비스별 캐시 처리 방식, 삭제·압축된 세션, CLI 내부 형식 변경에 따라 실제 청구량과 다를 수 있습니다. AGY의 로컬 합계는 응답 단계와 생성 기록을 순서대로 대조한 근삿값입니다. 웹 및 다른 기기의 사용은 계정 한도에 반영될 수 있으나 이 PC의 로컬 토큰에는 포함되지 않습니다.
 
-UsageRail은 API 키를 따로 요구하지 않으며 로컬 기록을 읽어 메모리에서 집계합니다. Grok과 AGY는 설치된 CLI가 기존 로그인으로 서비스에 한도를 요청할 수 있습니다. 언어, 위치와 표시 설정은 `%LOCALAPPDATA%\UsageRail\settings.json`에 저장합니다. 자동 실행 등록은 Windows에서 별도로 관리합니다.
+UsageRail은 API 키를 따로 요구하지 않으며 로컬 기록을 읽어 메모리에서 집계합니다. Codex, Grok, AGY는 설치된 CLI가 기존 로그인으로 서비스에 한도를 요청할 수 있습니다. 언어, 위치와 표시 설정은 `%LOCALAPPDATA%\UsageRail\settings.json`에 저장합니다. 자동 실행 등록은 Windows에서 별도로 관리합니다.
 
 ## 메모리 사용량
 

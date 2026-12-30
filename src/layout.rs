@@ -79,6 +79,21 @@ pub fn rect(h: HWND) -> Box2 {
         r.into()
     }
 }
+// Both windows are topmost, so the shell can raise `other` over `h` while `h` still counts as visible.
+pub fn covered(h: HWND, other: HWND) -> bool {
+    let mut above = h;
+    // The order can change while we walk it, so bound the loop.
+    for _ in 0..4096 {
+        above = unsafe { GetWindow(above, GW_HWNDPREV) };
+        if above.is_null() {
+            return false;
+        }
+        if above == other {
+            return true;
+        }
+    }
+    false
+}
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Bar {
     pub bounds: Box2,
@@ -272,6 +287,46 @@ mod tests {
                     assert_eq!(b.panel(r), b.panel(r).fit(screen));
                 }
             }
+        }
+    }
+    #[test]
+    fn detects_a_window_raised_above() {
+        unsafe {
+            let window = || {
+                CreateWindowExW(
+                    WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+                    w!("STATIC"),
+                    null(),
+                    WS_POPUP,
+                    0,
+                    0,
+                    1,
+                    1,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    null(),
+                )
+            };
+            let raise = |h| {
+                SetWindowPos(
+                    h,
+                    HWND_TOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                )
+            };
+            let (rail, bar) = (window(), window());
+            assert!(!rail.is_null() && !bar.is_null());
+            raise(bar);
+            assert!(covered(rail, bar));
+            raise(rail);
+            assert!(!covered(rail, bar));
+            DestroyWindow(rail);
+            DestroyWindow(bar);
         }
     }
     #[test]

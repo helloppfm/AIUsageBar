@@ -3,10 +3,11 @@ use serde_json::Value;
 use std::{
     collections::HashSet,
     env, fs,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, Read, Write},
     os::windows::process::CommandExt,
     path::PathBuf,
     process::{Command, Stdio},
+    sync::mpsc,
     thread,
     time::{Duration, Instant, SystemTime},
 };
@@ -114,12 +115,42 @@ impl Reading {
         self.limits.clear();
         for key in ["primary", "secondary"] {
             let slot = &r[key];
-            let label = match slot["window_minutes"].as_i64() {
-                Some(300) => "5h",
-                Some(10080) => "7d",
-                _ => "limit",
-            };
-            self.limit(label, slot["used_percent"].as_f64(), &slot["resets_at"]);
+            self.limit(
+                codex_label(&slot["window_minutes"]),
+                slot["used_percent"].as_f64(),
+                &slot["resets_at"],
+            );
+        }
+    }
+    fn codex_live(&mut self, response: &Value) {
+        let result = &response["result"];
+        let named = &result["rateLimitsByLimitId"]["codex"];
+        let r = if named.is_object() {
+            named
+        } else {
+            &result["rateLimits"]
+        };
+        if r["limitId"].as_str().is_some_and(|id| id != "codex") {
+            return;
+        }
+        for key in ["primary", "secondary"] {
+            let slot = &r[key];
+            self.limit(
+                codex_label(&slot["windowDurationMins"]),
+                slot["usedPercent"].as_f64(),
+                &slot["resetsAt"],
+            );
+        }
+        if !self.limits.is_empty() {
+            self.sampled = now();
+            self.status = Status::Ready;
+        }
+    }
+    // Keep whichever limits were sampled last: the live response or a newer local record.
+    pub fn adopt_newer(&mut self, live: &Reading) {
+        if !live.limits.is_empty() && live.sampled >= self.sampled {
+            self.sampled = live.sampled;
+            self.limits.clone_from(&live.limits);
         }
     }
     fn claude(&mut self, c: &Value) {
@@ -180,6 +211,14 @@ impl Reading {
         } else {
             Status::Ready
         };
+    }
+}
+
+fn codex_label(minutes: &Value) -> &'static str {
+    match minutes.as_i64() {
+        Some(300) => "5h",
+        Some(10080) => "7d",
+        _ => "limit",
     }
 }
 
@@ -383,6 +422,83 @@ impl Logs {
     }
 }
 
+fn codex_exe() -> Option<PathBuf> {
+    // npm puts only script shims on PATH. Find the native executable behind them.
+    const NPM: &str = "node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe";
+    let path = env::var_os("PATH").unwrap_or_default();
+    let user = profile();
+    env::split_paths(&path)
+        .chain([
+            home("APPDATA", user.join("AppData/Roaming")).join("npm"),
+            home("LOCALAPPDATA", user.join("AppData/Local")).join("OpenAI/Codex/bin"),
+        ])
+        .filter(|dir| dir.is_absolute())
+        .flat_map(|dir| [dir.join("codex.exe"), dir.join(NPM)])
+        .find(|p| p.is_file())
+}
+
+// Ask a short-lived Codex app server for account limits. This starts no session or model turn.
+pub fn query_codex() -> Reading {
+    let mut r = Reading {
+        status: Status::Failed,
+        ..Default::default()
+    };
+    let Some(path) = codex_exe() else {
+        r.status = Status::NoCli;
+        return r;
+    };
+    let Ok(mut child) = Command::new(path)
+        .args(["app-server", "--stdio"])
+        .current_dir(profile())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(0x08000000)
+        .spawn()
+    else {
+        return r;
+    };
+    let mut stdin = child.stdin.take().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let response = BufReader::new(stdout.take(1024 * 1024))
+            .lines()
+            .map_while(Result::ok)
+            .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+            .find(|v| v["id"] == 2);
+        let _ = tx.send(response);
+    });
+    let requests = concat!(
+        r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"usagerail","version":""#,
+        env!("CARGO_PKG_VERSION"),
+        r#""}}}"#,
+        "\n",
+        r#"{"method":"initialized"}"#,
+        "\n",
+        r#"{"id":2,"method":"account/rateLimits/read"}"#,
+        "\n"
+    );
+    if stdin.write_all(requests.as_bytes()).is_ok() {
+        match rx.recv_timeout(Duration::from_secs(15)) {
+            Ok(Some(v)) => r.codex_live(&v),
+            Err(mpsc::RecvTimeoutError::Timeout) => r.status = Status::Timeout,
+            _ => {}
+        }
+    }
+    // Closing stdin asks the server to exit. Never leave it running.
+    drop(stdin);
+    for _ in 0..20 {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return r;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    r
+}
+
 // Use the CLI's own login. Resolve absolute executable paths, never via a shell or the working directory.
 pub fn query(i: usize) -> Reading {
     let exe = if i == 2 { "grok.exe" } else { "agy.exe" };
@@ -483,6 +599,47 @@ mod tests {
         );
         assert_eq!(r.tokens, Some(20));
         assert_eq!(r.preferred(0).unwrap().percent, 27.);
+    }
+    #[test]
+    fn codex_live_limits_yield_to_newer_records() {
+        let slot =
+            |used, mins| json!({"usedPercent":used,"windowDurationMins":mins,"resetsAt":now()+100});
+        let mut live = Reading::default();
+        live.codex_live(&json!({"id":2,"result":{
+            "rateLimits":{"limitId":"other","primary":slot(5, 300)},
+            "rateLimitsByLimitId":{"codex":{"limitId":"codex","primary":slot(99, 300),"secondary":slot(18, 10080)}}}}));
+        assert_eq!(live.preferred(0).unwrap().percent, 99.);
+        assert_eq!(live.preferred(1).unwrap().percent, 18.);
+
+        let mut log = Reading::default();
+        let record =
+            json!({"primary":{"used_percent":97,"window_minutes":300,"resets_at":now()+100}});
+        log.codex(&record, live.sampled - 60);
+        log.adopt_newer(&live);
+        assert_eq!(log.preferred(0).unwrap().percent, 99.);
+        log.codex(&record, live.sampled + 60);
+        log.adopt_newer(&live);
+        assert_eq!(log.preferred(0).unwrap().percent, 97.);
+    }
+    #[test]
+    fn codex_errors_keep_logged_limits() {
+        let mut live = Reading::default();
+        live.codex_live(&json!({"id":2,"error":{"code":-32600,"message":"not signed in"}}));
+        assert!(live.limits.is_empty());
+        let mut log = Reading::default();
+        log.codex(
+            &json!({"primary":{"used_percent":97,"window_minutes":300,"resets_at":now()+100}}),
+            100,
+        );
+        log.adopt_newer(&live);
+        assert_eq!(log.preferred(0).unwrap().percent, 97.);
+    }
+    #[test]
+    #[ignore]
+    fn codex_live_query() {
+        let r = query_codex();
+        println!("{r:?}");
+        assert_eq!(r.status, Status::Ready);
     }
     #[test]
     fn claude_deduplicates_content_blocks() {
