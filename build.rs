@@ -37,10 +37,40 @@ fn main() {
     data.extend_from_slice(&[0u8; 128]);
     fs::write(&icon, data).unwrap();
     let rc = out.join("rail.rc");
+    // Windows version resource, taken from the version in Cargo.toml.
+    let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let numbers = ["MAJOR", "MINOR", "PATCH"]
+        .map(|part| env::var(format!("CARGO_PKG_VERSION_{part}")).unwrap())
+        .join(",");
+    let info = format!(
+        r#"1 VERSIONINFO
+FILEVERSION {numbers},0
+PRODUCTVERSION {numbers},0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "UsageRail"
+      VALUE "FileVersion", "{version}"
+      VALUE "OriginalFilename", "UsageRail.exe"
+      VALUE "ProductName", "UsageRail"
+      VALUE "ProductVersion", "{version}"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+"#
+    );
     fs::write(
         &rc,
         format!(
-            "1 ICON \"{}\"\n",
+            "1 ICON \"{}\"\n{info}",
             icon.display().to_string().replace('\\', "/")
         ),
     )
