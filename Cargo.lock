@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "ai-usage-bar"
+version = "26.1.1"
+dependencies = [
+ "chrono",
+ "embed-resource",
+ "rusqlite",
+ "serde_json",
+ "walkdir",
+ "windows-sys 0.101.0",
+ "winreg",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -497,19 +510,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "usagerail"
-version = "26.1.1"
-dependencies = [
- "chrono",
- "embed-resource",
- "rusqlite",
- "serde_json",
- "walkdir",
- "windows-sys 0.101.0",
- "winreg",
-]
 
 [[package]]
 name = "vcpkg"

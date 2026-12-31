@@ -17,16 +17,28 @@ pub struct Config {
     pub metric: u8,    // 0 short quota, 1 weekly, 2 today
     pub offset: [Option<f64>; 2],
 }
-fn path() -> Option<PathBuf> {
-    Some(PathBuf::from(env::var_os("LOCALAPPDATA")?).join("UsageRail/settings.json"))
+fn path(app: &str) -> Option<PathBuf> {
+    Some(
+        PathBuf::from(env::var_os("LOCALAPPDATA")?)
+            .join(app)
+            .join("settings.json"),
+    )
+}
+fn read(path: Option<PathBuf>) -> Option<Value> {
+    serde_json::from_slice(&fs::read(path?).ok()?).ok()
 }
 impl Config {
     pub fn load() -> Self {
-        let v: Value = path()
-            .and_then(|p| fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
-        Self::from_json(&v)
+        if let Some(v) = read(path("AIUsageBar")) {
+            return Self::from_json(&v);
+        }
+        // Before the rename, settings lived in the UsageRail folder. Copy them once.
+        let Some(v) = read(path("UsageRail")) else {
+            return Self::default();
+        };
+        let config = Self::from_json(&v);
+        config.save();
+        config
     }
     fn from_json(v: &Value) -> Self {
         Self {
@@ -49,7 +61,7 @@ impl Config {
         })
     }
     pub fn save(&self) {
-        if let Some(p) = path() {
+        if let Some(p) = path("AIUsageBar") {
             let _ = fs::create_dir_all(p.parent().unwrap());
             let _ = fs::write(p, self.to_json().to_string());
         }

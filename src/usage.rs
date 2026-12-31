@@ -470,7 +470,7 @@ pub fn query_codex() -> Reading {
         let _ = tx.send(response);
     });
     let requests = concat!(
-        r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"usagerail","version":""#,
+        r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"ai-usage-bar","version":""#,
         env!("CARGO_PKG_VERSION"),
         r#""}}}"#,
         "\n",

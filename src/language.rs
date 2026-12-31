@@ -16,7 +16,7 @@ impl Language {
     }
 
     pub fn title(self) -> &'static str {
-        self.pick("UsageRail · 사용량", "UsageRail · Usage")
+        self.pick("AI Usage Bar · 사용량", "AI Usage Bar · Usage")
     }
 
     pub fn period(self, label: &'static str) -> &'static str {

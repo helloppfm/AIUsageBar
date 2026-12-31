@@ -218,8 +218,8 @@ impl App {
                 ..Default::default()
             };
             let tip = wide(self.config.get().language.pick(
-                "UsageRail  ·  클릭하여 사용량 보기",
-                "UsageRail  ·  Click to view usage",
+                "AI Usage Bar  ·  클릭하여 사용량 보기",
+                "AI Usage Bar  ·  Click to view usage",
             ));
             info.szTip[..tip.len()].copy_from_slice(&tip);
             Shell_NotifyIconW(action, &info);
@@ -291,7 +291,11 @@ impl App {
             );
             item(3, lang.pick("기본 위치로 이동", "Reset position"), false);
             item(0, "", false);
-            item(4, lang.pick("UsageRail 종료", "Exit UsageRail"), false);
+            item(
+                4,
+                lang.pick("AI Usage Bar 종료", "Exit AI Usage Bar"),
+                false,
+            );
             let mut pt = POINT::default();
             GetCursorPos(&mut pt);
             SetForegroundWindow(self.rail);
@@ -324,7 +328,7 @@ impl App {
                         MessageBoxW(
                             self.rail,
                             wide(&format!("{text}\n\n{err}")).as_ptr(),
-                            w!("UsageRail"),
+                            w!("AI Usage Bar"),
                             MB_ICONERROR | MB_OK,
                         );
                     }
@@ -501,14 +505,20 @@ fn main() {
     }
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let class = w!("UsageRail.Native.1");
-        let old = FindWindowW(class, w!("UsageRail"));
+        let class = w!("AIUsageBar.Native.1");
+        let old = FindWindowW(class, w!("AI Usage Bar"));
         if !old.is_null() {
             if option != Some("--startup") {
                 PostMessageW(old, DETAILS, 0, 0);
             }
             return;
         }
+        // Replace a running copy from before the rename, so two widgets never overlap.
+        let legacy = FindWindowW(w!("UsageRail.Native.1"), w!("UsageRail"));
+        if !legacy.is_null() {
+            PostMessageW(legacy, WM_CLOSE, 0, 0);
+        }
+        let _ = startup::migrate();
         let instance = GetModuleHandleW(null());
         let wc = WNDCLASSW {
             hInstance: instance,
@@ -537,7 +547,7 @@ fn main() {
                 null(),
             )
         };
-        let rail = window(w!("UsageRail"));
+        let rail = window(w!("AI Usage Bar"));
         let config = Config::load();
         let panel = window(wide(config.language.title()).as_ptr());
         if rail.is_null() || panel.is_null() {

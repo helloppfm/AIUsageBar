@@ -1,10 +1,10 @@
-# UsageRail
+# AI Usage Bar
 
 [English](README.md) · **한국어**
 
-UsageRail은 Windows 작업표시줄에 Codex, Claude Code, Grok Build, Antigravity CLI(AGY)의 사용량을 보여 줍니다. **가로 작업표시줄은 물론 화면 왼쪽이나 오른쪽의 세로 작업표시줄도 지원합니다.**
+AI Usage Bar는 Windows 작업표시줄에 Codex, Claude Code, Grok Build, Antigravity CLI(AGY)의 사용량을 보여 줍니다. **가로 작업표시줄은 물론 화면 왼쪽이나 오른쪽의 세로 작업표시줄도 지원합니다.**
 
-> **적은 메모리 사용량** — Windows 11에서 UsageRail이 사용한 전용 물리 메모리는 **평균 3.3 MiB**였습니다. [측정 방법 보기](#메모리-사용량)
+> **적은 메모리 사용량** — Windows 11에서 AI Usage Bar가 사용한 전용 물리 메모리는 **평균 3.3 MiB**였습니다. [측정 방법 보기](#메모리-사용량)
 
 Rust로 만든 네이티브 실행 파일 하나로 주 모니터에 위젯을 띄웁니다. 위젯을 클릭하면 한도별 사용률, 초기화까지 남은 시간, 오늘 사용한 토큰 수를 확인할 수 있습니다.
 
@@ -20,7 +20,7 @@ Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지
 
 ## 시작하기
 
-1. `UsageRail.exe`를 계속 사용할 폴더에 복사합니다. 소스 코드만 있다면 먼저 [빌드](#빌드)하세요.
+1. `AIUsageBar.exe`를 계속 사용할 폴더에 복사합니다. 소스 코드만 있다면 먼저 [빌드](#빌드)하세요.
 2. 평소 각 서비스의 CLI를 사용하는 Windows 계정으로 앱을 실행합니다. 별도 설치나 관리자 권한은 필요 없습니다.
 3. 기본 표시 언어는 영어입니다. 한국어로 바꾸려면 위젯이나 알림 영역 아이콘을 우클릭하고 **언어 / Language → 한국어**를 선택하세요. 선택 즉시 적용되고 다시 실행해도 유지됩니다.
 
@@ -28,9 +28,13 @@ Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지
 
 위젯을 우클릭하고 **Windows 로그인 시 자동 실행**을 선택하세요. 체크 표시가 있으면 현재 실행 파일이 등록된 상태입니다. 같은 항목을 다시 선택하면 해제됩니다. 앱을 종료해도 등록 상태는 유지됩니다.
 
-이 설정은 현재 Windows 사용자에게만 적용됩니다. `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 아래에 `UsageRail`이라는 이름으로 실행 파일의 전체 경로를 등록합니다. 파일을 옮기거나 삭제하기 전에 자동 실행을 해제하세요. 파일을 옮긴 경우 새 위치에서 실행한 후 다시 등록할 수 있습니다.
+이 설정은 현재 Windows 사용자에게만 적용됩니다. `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 아래에 `AIUsageBar`라는 이름으로 실행 파일의 전체 경로를 등록합니다. 파일을 옮기거나 삭제하기 전에 자동 실행을 해제하세요. 파일을 옮긴 경우 새 위치에서 실행한 후 다시 등록할 수 있습니다.
 
-명령줄에서는 `UsageRail.exe --enable-startup`으로 등록하고 `UsageRail.exe --disable-startup`으로 해제할 수 있습니다. 두 명령 모두 등록 상태를 변경한 후 종료하며, 성공하면 종료 코드 0을 반환합니다.
+명령줄에서는 `AIUsageBar.exe --enable-startup`으로 등록하고 `AIUsageBar.exe --disable-startup`으로 해제할 수 있습니다. 두 명령 모두 등록 상태를 변경한 후 종료하며, 성공하면 종료 코드 0을 반환합니다.
+
+### UsageRail에서 업그레이드
+
+AI Usage Bar의 이전 이름은 UsageRail입니다. `AIUsageBar.exe`를 한 번 실행하면 실행 중인 UsageRail을 종료하고, 기존 설정을 이어받으며, 자동 실행 등록을 새 실행 파일로 옮깁니다. 그 후 `UsageRail.exe`와 `%LOCALAPPDATA%\UsageRail` 폴더는 삭제해도 됩니다.
 
 ## 작업표시줄 조작법
 
@@ -41,7 +45,7 @@ Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지
 | 오른쪽 클릭 | 배치, 표시 지표, 언어, 자동 실행 설정. 새로 고침, 위치 복원, 종료 |
 | 상세 창에서 F5 / Esc | 즉시 갱신 / 창 닫기 |
 
-**작업표시줄 방향 따라가기**를 선택하면 위·아래 작업표시줄에서는 가로 한 줄로, 왼쪽·오른쪽 작업표시줄에서는 세로 한 열로 표시합니다. **가로 배치**나 **세로 배치**를 직접 선택할 수도 있습니다. UsageRail은 작업표시줄 위에 작은 창을 띄우며 Windows 작업표시줄 자체의 방향은 바꾸지 않습니다. 아이콘을 가리면 빈 곳으로 옮겨 주세요. 작업표시줄과 다른 방향을 직접 고르면 창 일부가 바탕화면 쪽에 표시될 수 있습니다.
+**작업표시줄 방향 따라가기**를 선택하면 위·아래 작업표시줄에서는 가로 한 줄로, 왼쪽·오른쪽 작업표시줄에서는 세로 한 열로 표시합니다. **가로 배치**나 **세로 배치**를 직접 선택할 수도 있습니다. AI Usage Bar는 작업표시줄 위에 작은 창을 띄우며 Windows 작업표시줄 자체의 방향은 바꾸지 않습니다. 아이콘을 가리면 빈 곳으로 옮겨 주세요. 작업표시줄과 다른 방향을 직접 고르면 창 일부가 바탕화면 쪽에 표시될 수 있습니다.
 
 ## 숫자 읽기
 
@@ -65,15 +69,15 @@ Windows 11에서 예시 데이터를 넣고 실행한 화면입니다. 이미지
 
 토큰은 서비스별 캐시 처리 방식, 삭제·압축된 세션, CLI 내부 형식 변경에 따라 실제 청구량과 다를 수 있습니다. AGY의 로컬 합계는 응답 단계와 생성 기록을 순서대로 대조한 근삿값입니다. 웹 및 다른 기기의 사용은 계정 한도에 반영될 수 있으나 이 PC의 로컬 토큰에는 포함되지 않습니다.
 
-UsageRail은 API 키를 따로 요구하지 않으며 로컬 기록을 읽어 메모리에서 집계합니다. Codex, Grok, AGY는 설치된 CLI가 기존 로그인으로 서비스에 한도를 요청할 수 있습니다. 언어, 위치와 표시 설정은 `%LOCALAPPDATA%\UsageRail\settings.json`에 저장합니다. 자동 실행 등록은 Windows에서 별도로 관리합니다.
+AI Usage Bar는 API 키를 따로 요구하지 않으며 로컬 기록을 읽어 메모리에서 집계합니다. Codex, Grok, AGY는 설치된 CLI가 기존 로그인으로 서비스에 한도를 요청할 수 있습니다. 언어, 위치와 표시 설정은 `%LOCALAPPDATA%\AIUsageBar\settings.json`에 저장합니다. 자동 실행 등록은 Windows에서 별도로 관리합니다.
 
 ## 메모리 사용량
 
-Windows 11 Pro x64에서 릴리스 빌드를 실행하고 5분 이상 지난 뒤, 자동 갱신을 켠 상태에서 약 1초 간격으로 61회 측정했습니다. `UsageRail.exe` 프로세스만 측정했으며 별도로 실행되는 CLI 프로세스는 제외했습니다.
+Windows 11 Pro x64에서 릴리스 빌드를 실행하고 5분 이상 지난 뒤, 자동 갱신을 켠 상태에서 약 1초 간격으로 61회 측정했습니다. `AIUsageBar.exe` 프로세스만 측정했으며 별도로 실행되는 CLI 프로세스는 제외했습니다.
 
 앱 전용 물리 메모리 사용량은 **2.9~3.5 MiB**였으며 평균은 **3.3 MiB**였습니다. 사용량은 세션 기록과 갱신 작업에 따라 달라질 수 있습니다.
 
-같은 방식으로 확인하려면 Windows 성능 모니터에서 `Process(UsageRail)\Working Set - Private`을 측정하세요. 바이트 값을 1,048,576으로 나누면 MiB로 환산됩니다.
+같은 방식으로 확인하려면 Windows 성능 모니터에서 `Process(AIUsageBar)\Working Set - Private`을 측정하세요. 바이트 값을 1,048,576으로 나누면 MiB로 환산됩니다.
 
 ## 빌드
 
@@ -82,7 +86,7 @@ Windows x64에서 Rust stable MSVC, Visual Studio C++ Build Tools 및 Windows SD
 ```powershell
 cargo test --release --locked
 cargo build --release --locked
-.\target\release\usagerail.exe
+.\target\release\AIUsageBar.exe
 ```
 
 x64 MSVC 빌드는 SQLite와 MSVC 런타임을 정적으로 링크합니다. 실행 파일 하나만 복사해 사용할 수 있습니다. Windows 11 x64에서 확인했습니다.

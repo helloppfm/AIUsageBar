@@ -228,8 +228,15 @@ impl Canvas {
         for (i, h) in [14, 23, 18, 10].into_iter().enumerate() {
             self.round(19 + 6 * i as i32, 40 - h, 4, h, ACCENTS[i]);
         }
-        self.text(52, 28, 150, "UsageRail", 21, LIGHT);
-        self.text(153, 31, 52, concat!("v", env!("CARGO_PKG_VERSION")), 11, DIM);
+        self.text(52, 28, 114, "AI Usage Bar", 17, LIGHT);
+        self.text(
+            166,
+            30,
+            40,
+            concat!("v", env!("CARGO_PKG_VERSION")),
+            11,
+            DIM,
+        );
         self.text(
             300,
             29,

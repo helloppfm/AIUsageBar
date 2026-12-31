@@ -1,7 +1,11 @@
 [package]
-name = "usagerail"
+name = "ai-usage-bar"
 version = "26.1.1"
 edition = "2024"
+
+[[bin]]
+name = "AIUsageBar"
+path = "src/main.rs"
 
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }

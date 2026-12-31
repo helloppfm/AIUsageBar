@@ -53,10 +53,10 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "FileDescription", "UsageRail"
+      VALUE "FileDescription", "AI Usage Bar"
       VALUE "FileVersion", "{version}"
-      VALUE "OriginalFilename", "UsageRail.exe"
-      VALUE "ProductName", "UsageRail"
+      VALUE "OriginalFilename", "AIUsageBar.exe"
+      VALUE "ProductName", "AI Usage Bar"
       VALUE "ProductVersion", "{version}"
     END
   END
